@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "DayFlow Focus",
+  "version": "1.0.0",
+  "description": "Blocks distracting websites during DayFlow focus sessions.",
+  "action": { "default_popup": "popup.html", "default_title": "DayFlow Focus" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["declarativeNetRequestWithHostAccess", "declarativeNetRequest", "storage", "alarms"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "web_accessible_resources": [{ "resources": ["blocked.html"], "matches": ["http://*/*", "https://*/*"] }],
+  "minimum_chrome_version": "120"
+}

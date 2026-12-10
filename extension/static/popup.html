@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DayFlow Focus</title><link rel="stylesheet" href="style.css"></head>
+<body class="popup">
+  <h1>DayFlow Focus</h1>
+  <p id="status" role="status">Loading…</p>
+  <form id="start-form" hidden>
+    <input id="minutes" type="number" min="1" max="240" value="25" aria-label="Minutes" style="width:70px"> min
+    <button class="primary" type="submit">Start focus</button>
+  </form>
+  <button id="end" type="button" hidden>Emergency exit — end focus</button>
+  <p class="muted" id="sites"></p>
+  <p class="muted" id="link"></p>
+  <p class="muted error" id="error" role="alert"></p>
+  <button id="options" type="button">Block list and settings</button>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

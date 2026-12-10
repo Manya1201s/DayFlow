@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>DayFlow Focus settings</title><link rel="stylesheet" href="style.css"></head>
+<body class="page">
+  <h1>DayFlow Focus settings</h1>
+  <p class="error" id="message" role="alert"></p>
+
+  <h2>Connect to DayFlow</h2>
+  <p class="muted">In DayFlow open Settings → Browser extension → Create new token.</p>
+  <form id="connect">
+    <input id="app-url" type="url" required aria-label="DayFlow address">
+    <input id="token" type="password" required placeholder="Extension token" aria-label="Extension token">
+    <button class="primary" type="submit">Connect</button>
+    <button id="disconnect" type="button">Disconnect</button>
+  </form>
+  <p id="connection" role="status"></p>
+
+  <h2>Block list</h2>
+  <form id="add">
+    <input id="domain" required placeholder="youtube.com" aria-label="Website">
+    <button type="submit">Add</button>
+  </form>
+  <ul id="list"></ul>
+  <button id="friendly" type="button">Show DayFlow block page for these sites</button>
+  <p class="muted">Without that permission, blocked sites show the browser's standard "blocked" page.</p>
+
+  <h2>Limits</h2>
+  <p class="muted">Blocking applies only to this browser profile. It cannot block phone or desktop apps, other browsers, or private windows unless you allow the extension there. Anyone with access to the browser can disable it.</p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
