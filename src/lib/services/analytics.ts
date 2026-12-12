@@ -28,7 +28,7 @@ export async function analytics(ctx: Ctx, days: number) {
   const firstData = [joined, ...done.map((d) => d.day), ...focus.map((f) => f.day), ...logs.map((l) => l.day)].sort()[0];
 
   const series = dateRange(from, to).map((day) => {
-    if (day < firstData) return { day, completed: null, focusMinutes: null, focusSeconds: null, sessions: null, completionRate: null, habitRate: null };
+    if (day < firstData) return { day, completed: null, focusMinutes: null, focusSeconds: null, sessions: null, stillOpen: null, completionRate: null, habitRate: null };
     const completed = done.find((d) => d.day === day)?.n ?? 0;
     const open = missed.find((d) => d.day === day)?.n ?? 0;
     const f = focus.find((d) => d.day === day);
@@ -40,6 +40,7 @@ export async function analytics(ctx: Ctx, days: number) {
       focusMinutes: Math.round((f?.seconds ?? 0) / 60),
       focusSeconds: f?.seconds ?? 0,
       sessions: f?.sessions ?? 0,
+      stillOpen: open,
       completionRate: completed + open ? completed / (completed + open) : null,
       habitRate: dueHabits.length ? checked / dueHabits.length : null,
     };

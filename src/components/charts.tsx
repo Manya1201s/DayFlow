@@ -30,7 +30,7 @@ export function Columns({ label, data, format }: {
             {d.value === null ? (
               <span className="h-full w-full opacity-40" style={{ background: "repeating-linear-gradient(45deg, transparent 0 4px, var(--border) 4px 5px)" }} />
             ) : (
-              <span className={cx("w-full max-w-6 rounded-t", active === i ? "bg-accent-strong" : "bg-chart-1")}
+              <span className={cx("w-full max-w-7 rounded-t-lg transition-colors", active === i ? "bg-accent-strong" : "bg-chart-1")}
                 style={{ height: d.value === 0 ? 2 : `${(d.value / max) * 100}%` }} />
             )}
           </button>
@@ -74,7 +74,7 @@ export function Bars({ rows, format, series }: {
             <div className="space-y-0.5">
               {r.values.map((v, i) => (
                 <div key={i} className="flex items-center gap-2" title={`${series?.[i] ?? r.label}: ${format(v)}`}>
-                  <div className="h-2.5 flex-1"><div className={cx("h-full rounded-r", colors[i])} style={{ width: `${Math.max(1, (v / max) * 100)}%` }} /></div>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2"><div className={cx("h-full rounded-full", colors[i])} style={{ width: `${Math.max(1, (v / max) * 100)}%` }} /></div>
                   <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted">{format(v)}</span>
                 </div>
               ))}

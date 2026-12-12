@@ -1,19 +1,20 @@
 "use client";
 
-import { CheckCircle2, CheckSquare, Circle, Link2, ListChecks, Plus, Repeat } from "lucide-react";
+import { CheckCircle2, CheckSquare, Circle, Link2, ListChecks, Plus, Repeat, Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useState, type FormEvent } from "react";
 import { useAction, useApi } from "@/components/providers";
 import { TaskDialog } from "@/components/task-dialog";
 import { Badge, Button, cx, EmptyState, ErrorState, IconButton, PageHeader, Skeleton, Tabs } from "@/components/ui";
 import { api } from "@/lib/client/api";
-import { dayLabel, minutesLabel, PRIORITY } from "@/lib/client/format";
+import { dayLabel, minutesLabel, PRIORITY, PRIORITY_TONE } from "@/lib/client/format";
 import type { Task } from "@/lib/services/tasks";
 
 const VIEWS = [["all", "All"], ["today", "Today"], ["upcoming", "Upcoming"], ["overdue", "Overdue"], ["completed", "Completed"], ["archived", "Archived"]] as const;
 type View = (typeof VIEWS)[number][0];
 type Group = "none" | "priority" | "category";
 const PAGE = 100;
+const STRIPE = ["", "border-l-line", "border-l-info-vivid", "border-l-warn-vivid", "border-l-danger"];
 
 interface List { tasks: Task[]; total: number; categories: string[]; today: string; time: string }
 
@@ -29,6 +30,12 @@ export function Tasks() {
   const [limit, setLimit] = useState(PAGE);
   const [taskId, setTaskId] = useState<string | null>();
   const [quick, setQuick] = useState("");
+  const [grid, setGrid] = useState(false);
+  useEffect(() => setGrid(localStorage.getItem("df-task-layout") === "grid"), []);
+  function chooseLayout(next: "list" | "grid") {
+    localStorage.setItem("df-task-layout", next);
+    setGrid(next === "grid");
+  }
   const term = useDeferredValue(search.trim());
 
   useEffect(() => {
@@ -60,22 +67,22 @@ export function Tasks() {
     const done = t.status === "done";
     const overdue = !done && !!t.due_date && (t.due_date < data!.today || (t.due_date === data!.today && !!t.due_time && t.due_time < data!.time));
     return (
-      <li key={t.id} className="flex items-start gap-1 px-2 py-2 sm:px-3">
+      <li key={t.id} className={cx("card card-hover flex items-start gap-1 border-l-4 px-2 py-2.5 sm:px-3", STRIPE[t.priority])}>
         <IconButton label={done ? `Reopen ${t.title}` : `Complete ${t.title}`} onClick={() => toggle.mutate(t)}>
-          {done ? <CheckCircle2 size={20} className="text-accent" /> : <Circle size={20} />}
+          {done ? <CheckCircle2 size={20} className="text-success" /> : <Circle size={20} />}
         </IconButton>
         <button type="button" className="min-w-0 flex-1 py-1.5 text-left" onClick={() => setTaskId(t.id)}>
-          <span className={cx("block break-words text-sm font-medium", done && "text-muted line-through")}>{t.title}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+          <span className={cx("block break-words text-sm font-semibold", done && "text-muted line-through")}>{t.title}</span>
+          <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <Badge tone={done ? "success" : t.status === "in_progress" ? "accent" : "neutral"}>{done ? "Done" : t.status === "in_progress" ? "In progress" : "To do"}</Badge>
+            <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY[t.priority]}</Badge>
             {t.due_date && <Badge tone={overdue ? "danger" : "neutral"}>{overdue && "Overdue · "}{dayLabel(t.due_date)}{t.due_time && ` ${t.due_time}`}</Badge>}
-            {t.priority >= 3 && <Badge tone="warn">{PRIORITY[t.priority]}</Badge>}
             <Badge>{minutesLabel(t.estimate_minutes)}</Badge>
             {t.category && <Badge tone="accent">{t.category}</Badge>}
             {t.tags.map((tag) => <Badge key={tag}>#{tag}</Badge>)}
             {t.subtask_total > 0 && <Badge><ListChecks size={12} aria-label="Subtasks" /> {t.subtask_done}/{t.subtask_total}</Badge>}
             {t.recurrence && <Badge><Repeat size={12} aria-hidden /> {t.recurrence}</Badge>}
             {t.blocked && <Badge tone="warn"><Link2 size={12} aria-hidden /> Blocked</Badge>}
-            {t.status === "in_progress" && <Badge tone="accent">In progress</Badge>}
           </span>
         </button>
       </li>
@@ -84,14 +91,18 @@ export function Tasks() {
 
   return (
     <>
-      <PageHeader title="Tasks" subtitle={data && `${data.total} ${data.total === 1 ? "task" : "tasks"} in this view`}>
+      <PageHeader title="Tasks" icon={<CheckSquare size={22} />} subtitle={data && `${data.total} ${data.total === 1 ? "task" : "tasks"} in this view`}>
+        <Tabs label="Layout" value={grid ? "grid" : "list"} onChange={chooseLayout} options={[["list", "List"], ["grid", "Grid"]]} />
         <Button variant="primary" onClick={() => setTaskId(null)}><Plus size={16} /> New task</Button>
       </PageHeader>
 
-      <div className="mb-3 space-y-2">
+      <div className="card mb-3 space-y-3 p-3">
         <Tabs label="Task views" value={view} options={VIEWS.map(([v, l]) => [v, l])} onChange={(v) => { setLimit(PAGE); router.replace(`/tasks?view=${v}`); }} />
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <input type="search" className="input col-span-2 sm:max-w-60" placeholder="Search tasks" aria-label="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="relative col-span-2 sm:max-w-72 sm:flex-1">
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <input type="search" className="input pl-9" placeholder="Search tasks" aria-label="Search tasks" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
           <select className="input sm:w-auto" aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">All categories</option>
             {data?.categories.map((c) => <option key={c}>{c}</option>)}
@@ -113,7 +124,7 @@ export function Tasks() {
       {view !== "completed" && view !== "archived" && (
         <form onSubmit={quickAdd} className="mb-3 flex gap-2">
           <input className="input" placeholder="Quick add: type a task and press Enter" aria-label="Quick add task" maxLength={200} value={quick} onChange={(e) => setQuick(e.target.value)} />
-          <Button type="submit" busy={add.isPending}>Add</Button>
+          <Button type="submit" variant="primary" busy={add.isPending}>Add</Button>
         </form>
       )}
 
@@ -128,7 +139,7 @@ export function Tasks() {
           {groups.filter(([, tasks]) => tasks.length).map(([label, tasks]) => (
             <section key={label}>
               {label && <h2 className="mb-1 text-sm font-semibold text-muted">{label} · {tasks.length}</h2>}
-              <ul className="card divide-y divide-line">{tasks.map(row)}</ul>
+              <ul className={cx(grid ? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3" : "space-y-2")}>{tasks.map(row)}</ul>
             </section>
           ))}
           {data.total > data.tasks.length && limit < 200 && <Button onClick={() => setLimit(200)}>Show more</Button>}

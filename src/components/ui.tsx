@@ -19,7 +19,7 @@ export function Button({ variant, small, busy, className, children, type = "butt
 export function IconButton({ label, children, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button type="button" aria-label={label} title={label}
-      className={cx("inline-grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-40", className)} {...props}>
+      className={cx("inline-grid size-9 shrink-0 place-items-center rounded-xl text-muted transition-colors hover:bg-accent-soft hover:text-accent-strong disabled:opacity-40", className)} {...props}>
       {children}
     </button>
   );
@@ -40,7 +40,7 @@ export function Card({ title, action, children, className }: { title?: ReactNode
     <section className={cx("card p-4 sm:p-5", className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">{title}</h2>
+          <h2 className="min-w-0 text-base font-semibold">{title}</h2>
           {action}
         </div>
       )}
@@ -49,29 +49,56 @@ export function Card({ title, action, children, className }: { title?: ReactNode
   );
 }
 
-export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children?: ReactNode }) {
+const TILE = {
+  accent: "bg-accent-soft text-accent", success: "bg-success-soft text-success", warn: "bg-warn-soft text-warn",
+  info: "bg-info-soft text-info", danger: "bg-danger-soft text-danger",
+};
+export type Tone = keyof typeof TILE;
+
+/** The coloured rounded square behind an icon. Decorative: the text beside it carries the meaning. */
+export function IconTile({ tone = "accent", large, children }: { tone?: Tone; large?: boolean; children: ReactNode }) {
+  return <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-2xl", large ? "size-12" : "size-10", TILE[tone])}>{children}</span>;
+}
+
+export function StatCard({ icon, tone, label, value, hint }: { icon: ReactNode; tone?: Tone; label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+    <div className="card flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center">
+      <IconTile tone={tone} large>{icon}</IconTile>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        <p className="text-2xl font-bold leading-tight tabular-nums">{value}</p>
+        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, icon, children }: { title: string; subtitle?: ReactNode; icon?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        {icon && <span className="hidden sm:block"><IconTile large>{icon}</IconTile></span>}
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        </div>
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
 
-export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "accent" | "warn" | "danger" }) {
-  const tones = { neutral: "bg-surface-2 text-muted", accent: "bg-accent-soft text-accent-strong", warn: "bg-warn-soft text-warn", danger: "bg-danger-soft text-danger" };
-  return <span className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
+export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | Tone }) {
+  const tones = { ...TILE, neutral: "bg-surface-2 text-muted", accent: "bg-accent-soft text-accent-strong" };
+  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
 }
 
 export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-surface-2 p-1">
+    <div role="group" aria-label={label} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
       {options.map(([key, text]) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-          className={cx("min-h-8 whitespace-nowrap rounded-md px-3 text-xs font-medium", value === key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}>
+          className={cx("min-h-8 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors", value === key ? "bg-accent text-on-accent" : "text-muted hover:bg-accent-soft hover:text-accent-strong")}>
           {text}
         </button>
       ))}
@@ -102,7 +129,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   return (
     <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => { if (e.target === ref.current) onClose(); }}
-      className="modal rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl">
+      className="modal rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl">
       <div className="fade-in p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
@@ -130,7 +157,7 @@ export function Confirm({ open, title, message, confirmLabel = "Delete", busy, o
 export function Skeleton({ rows = 3, className }: { rows?: number; className?: string }) {
   return (
     <div className={cx("space-y-3", className)} role="status" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-surface-2" />)}
+      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-2xl bg-accent-soft" />)}
     </div>
   );
 }
@@ -138,8 +165,8 @@ export function Skeleton({ rows = 3, className }: { rows?: number; className?: s
 export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-4 py-10 text-center">
-      {icon && <div className="mb-3 text-accent">{icon}</div>}
-      <p className="font-medium">{title}</p>
+      {icon && <div aria-hidden className="mb-3 grid size-16 place-items-center rounded-full bg-accent-soft text-accent">{icon}</div>}
+      <p className="font-semibold">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
     </div>
   );
@@ -157,5 +184,5 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
 
 export function Notice({ tone = "warn", children }: { tone?: "warn" | "accent" | "danger"; children: ReactNode }) {
   const tones = { warn: "bg-warn-soft text-warn", accent: "bg-accent-soft text-accent-strong", danger: "bg-danger-soft text-danger" };
-  return <div role="status" className={cx("rounded-lg px-3 py-2 text-sm", tones[tone])}>{children}</div>;
+  return <div role="status" className={cx("rounded-xl px-3 py-2.5 text-sm", tones[tone])}>{children}</div>;
 }

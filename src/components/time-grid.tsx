@@ -20,7 +20,7 @@ const HOUR = 52; // px
 const SNAP = 15;
 
 const TONES = {
-  event: "bg-warn-soft border-warn text-ink",
+  event: "bg-info-soft border-info-vivid text-ink",
   task: "bg-accent-soft border-accent text-ink",
   break: "bg-surface-2 border-line text-muted",
   done: "bg-surface-2 border-accent text-muted line-through",
@@ -112,7 +112,7 @@ export function TimeGrid({ days, timeZone, items, today, startHour = 7, endHour 
       <div style={{ minWidth: days.length > 1 ? 44 + days.length * 96 : undefined }}>
         {days.length > 1 && (
           <div className="flex border-b border-line pl-11 text-center text-xs font-medium">
-            {days.map((d) => <div key={d} className={cx("flex-1 py-2", d === today ? "text-accent" : "text-muted")}>{dayLabel(d)}</div>)}
+            {days.map((d) => <div key={d} className={cx("flex-1 py-2.5", d === today ? "bg-accent-soft font-bold text-accent-strong" : "text-muted")}>{dayLabel(d)}</div>)}
           </div>
         )}
         <div className="flex py-2">
@@ -121,7 +121,7 @@ export function TimeGrid({ days, timeZone, items, today, startHour = 7, endHour 
           </div>
           <div ref={columns} className="flex flex-1">
             {days.map((day, column) => (
-              <div key={day} className="relative flex-1 border-l border-line" style={{ height: hours.length * HOUR }}
+              <div key={day} className={cx("relative flex-1 border-l border-line", day === today && days.length > 1 && "bg-accent-soft/40")} style={{ height: hours.length * HOUR }}
                 onDoubleClick={(e) => {
                   if (!onCreate || e.target !== e.currentTarget) return;
                   const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
@@ -138,7 +138,7 @@ export function TimeGrid({ days, timeZone, items, today, startHour = 7, endHour 
                   const dDay = dragging ? Math.min(days.length - 1 - column, Math.max(-column, dragging.dDay)) : 0;
                   return (
                     <div key={p.item.id}
-                      className={cx("absolute overflow-hidden rounded-md border-l-4 text-xs", TONES[p.item.tone], dragging && "z-30 opacity-90 shadow-lg", p.item.movable && onMove && "cursor-grab")}
+                      className={cx("absolute overflow-hidden rounded-lg border-l-4 text-xs shadow-sm", TONES[p.item.tone], dragging && "z-30 opacity-90 shadow-lg", p.item.movable && onMove && "cursor-grab")}
                       style={{
                         top: px(p.from) + (dragging?.mode === "move" ? (dragging.dMin / 60) * HOUR : 0),
                         height,

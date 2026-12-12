@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  BarChart3, Bell, Bot, CalendarDays, CheckSquare, GraduationCap, LayoutDashboard, LogOut, Menu, Repeat,
-  Search, Settings, Sparkles, Timer, Waypoints, X,
+  BarChart3, Bell, Bot, CalendarDays, CheckSquare, GraduationCap, HardDrive, Cloud, LayoutDashboard, LogOut, Menu, Moon, PanelLeftClose,
+  PanelLeftOpen, Repeat, Search, Settings, Sparkles, Sun, Timer, Waypoints, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,28 +29,78 @@ const MOBILE = NAV.filter(([href]) => ["/dashboard", "/tasks", "/planner", "/foc
 
 export interface Notification { id: string; type: string; title: string; body: string; link: string; read_at: string | null; created_at: string }
 
-function Logo() {
+/** Collapsed = icons only. While the choice is unknown, tablets collapse and larger screens expand. */
+type Collapsed = boolean | null;
+const label = (collapsed: Collapsed) => (collapsed === null ? "sr-only lg:not-sr-only" : collapsed ? "sr-only" : "");
+
+function Logo({ collapsed = false }: { collapsed?: Collapsed }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
+    <Link href="/dashboard" className="flex items-center gap-2.5 text-lg font-bold">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icon.svg" alt="" className="size-7" />
-      DayFlow
+      <img src="/icon.svg" alt="" className="size-9 shrink-0" />
+      <span className={cx("whitespace-nowrap", label(collapsed))}>DayFlow <span className="text-accent">AI</span></span>
     </Link>
   );
 }
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+function NavList({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: Collapsed }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="space-y-0.5">
-      {NAV.map(([href, label, Icon]) => (
-        <Link key={href} href={href} onClick={onNavigate} aria-current={path === href ? "page" : undefined}
-          className={cx("flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium",
-            path === href ? "bg-accent-soft text-accent-strong" : "text-muted hover:bg-surface-2 hover:text-ink")}>
-          <Icon size={18} aria-hidden /> {label}
+    <nav aria-label="Main" className="space-y-1">
+      {NAV.map(([href, text, Icon]) => (
+        <Link key={href} href={href} onClick={onNavigate} title={collapsed ? text : undefined} aria-current={path === href ? "page" : undefined}
+          className={cx("flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
+            path === href ? "bg-accent text-on-accent shadow-sm" : "text-muted hover:bg-accent-soft hover:text-accent-strong")}>
+          <Icon size={19} aria-hidden className="shrink-0" /> <span className={label(collapsed)}>{text}</span>
         </Link>
       ))}
     </nav>
+  );
+}
+
+function Avatar({ me, className }: { me: Me; className: string }) {
+  return me.profile.avatar
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={me.profile.avatar} alt="" className={cx("shrink-0 rounded-full object-cover", className)} />
+    : <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-on-accent", className)}>{(me.profile.name || me.email).charAt(0).toUpperCase()}</span>;
+}
+
+/** Who is signed in and where their data lives. DayFlow has no paid plans, so none is shown. */
+function SidebarProfile({ me, mode, collapsed }: { me: Me; mode: "local" | "supabase"; collapsed: Collapsed }) {
+  const Where = mode === "local" ? HardDrive : Cloud;
+  return (
+    <div className="space-y-2 rounded-2xl bg-accent-soft p-2">
+      <Link href="/settings" title="Your profile" className="flex items-center gap-2.5 rounded-xl">
+        <Avatar me={me} className="size-9" />
+        <span className={cx("min-w-0", label(collapsed))}>
+          <span className="block truncate text-sm font-semibold">{me.profile.name || "Your account"}</span>
+          <span className="block truncate text-xs text-muted">{me.email}</span>
+        </span>
+      </Link>
+      <p className={cx("flex items-center gap-1.5 px-1 text-xs text-muted", collapsed === true && "hidden", collapsed === null && "hidden lg:flex")}>
+        <Where size={13} aria-hidden /> {mode === "local" ? "Local mode: data stays on this PC" : "Synced to your account"}
+      </p>
+    </div>
+  );
+}
+
+/** Switches between light and dark and saves the choice with the other preferences. */
+function ModeToggle() {
+  const router = useRouter();
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const read = () => setDark(document.documentElement.dataset.theme === "dark");
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+  const save = useAction((theme: "light" | "dark") => api("preferences", "PATCH", { theme }), { onDone: () => router.refresh() });
+  const next = dark ? "light" : "dark";
+  return (
+    <IconButton label={`Use ${next} mode`} onClick={() => { applyTheme(next); save.mutate(next); }}>
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
+    </IconButton>
   );
 }
 
@@ -76,10 +126,10 @@ function GlobalSearch() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
-        className="flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted hover:text-ink sm:w-64">
-        <Search size={16} aria-hidden /> <span className="hidden sm:inline">Search…</span>
+        className="flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm text-muted shadow-sm transition-colors hover:border-accent/40 hover:text-ink sm:w-72 lg:w-96">
+        <Search size={16} aria-hidden /> <span className="hidden sm:inline">Search tasks and pages…</span>
         <span className="sr-only sm:hidden">Search</span>
-        <kbd className="ml-auto hidden text-xs sm:inline">Ctrl K</kbd>
+        <kbd className="ml-auto hidden rounded-md bg-surface-2 px-1.5 py-0.5 text-xs sm:inline">Ctrl K</kbd>
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Search">
         <input autoFocus className="input" placeholder="Search tasks and pages" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Search tasks and pages" />
@@ -181,14 +231,8 @@ function Notifications() {
 
 function ProfileMenu({ me }: { me: Me }) {
   const logout = useAction(() => api("auth/logout", "POST"), { onDone: () => leave("/login") });
-  const initial = (me.profile.name || me.email).charAt(0).toUpperCase();
   return (
-    <Popover label="Account menu" button={
-      me.profile.avatar
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={me.profile.avatar} alt="" className="size-8 rounded-full object-cover" />
-        : <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-semibold text-on-accent">{initial}</span>
-    }>
+    <Popover label="Account menu" button={<Avatar me={me} className="size-8" />}>
       {(close) => (
         <div className="text-sm">
           <div className="border-b border-line px-3 py-2">
@@ -203,8 +247,17 @@ function ProfileMenu({ me }: { me: Me }) {
   );
 }
 
-export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
+export function AppShell({ me, mode, children }: { me: Me; mode: "local" | "supabase"; children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState<Collapsed>(null);
+  useEffect(() => {
+    const saved = localStorage.getItem("df-sidebar");
+    setCollapsed(saved ? saved === "collapsed" : window.innerWidth < 1024);
+  }, []);
+  function toggleSidebar() {
+    localStorage.setItem("df-sidebar", collapsed ? "expanded" : "collapsed");
+    setCollapsed(!collapsed);
+  }
   const path = usePathname();
 
   useEffect(() => {
@@ -221,30 +274,40 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   return (
     <MeProvider me={me}>
       <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-2">Skip to content</a>
-      <div className="min-h-dvh md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-line bg-surface p-3 md:flex">
-          <div className="px-2 pt-1"><Logo /></div>
-          <NavList />
+      <div className="min-h-dvh md:grid md:grid-cols-[auto_minmax(0,1fr)]">
+        <aside className={cx("sticky top-0 hidden h-dvh flex-col gap-4 overflow-y-auto border-r border-line bg-surface p-3 md:flex",
+          collapsed === null ? "w-[4.75rem] lg:w-64" : collapsed ? "w-[4.75rem]" : "w-64")}>
+          <div className="px-1 pt-1"><Logo collapsed={collapsed} /></div>
+          <NavList collapsed={collapsed} />
+          <div className="mt-auto space-y-2">
+            <button type="button" onClick={toggleSidebar} aria-expanded={collapsed === false} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className="flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted transition-colors hover:bg-accent-soft hover:text-accent-strong">
+              {collapsed ? <PanelLeftOpen size={19} aria-hidden /> : <PanelLeftClose size={19} aria-hidden />}
+              <span className={label(collapsed)}>{collapsed ? "Expand sidebar" : "Collapse sidebar"}</span>
+            </button>
+            <SidebarProfile me={me} mode={mode} collapsed={collapsed} />
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-bg/95 px-3 backdrop-blur sm:px-6">
-            <div className="md:hidden"><Logo /></div>
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
-              <GlobalSearch />
-              <Link href="/assistant" aria-label="Open AI assistant" title="AI assistant" className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"><Sparkles size={18} /></Link>
+          <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-bg/90 px-3 backdrop-blur sm:px-6">
+            <div className="md:hidden"><Logo collapsed /></div>
+            <div className="mr-auto min-w-0 md:block"><GlobalSearch /></div>
+            <div className="flex items-center gap-0.5 sm:gap-2">
+              <ModeToggle />
+              <Link href="/assistant" aria-label="Open AI assistant" title="AI assistant" className="hidden size-9 place-items-center rounded-xl text-muted transition-colors hover:bg-accent-soft hover:text-accent-strong min-[360px]:grid"><Sparkles size={18} /></Link>
               <Notifications />
               <ProfileMenu me={me} />
             </div>
           </header>
-          <main id="content" className="mx-auto w-full max-w-6xl flex-1 px-3 pb-24 pt-5 sm:px-6 md:pb-10">{children}</main>
+          <main id="content" className="mx-auto w-full max-w-7xl flex-1 px-3 pb-24 pt-5 sm:px-6 md:pb-10">{children}</main>
         </div>
       </div>
 
       <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
         {MOBILE.map(([href, label, Icon]) => (
           <Link key={href} href={href} aria-current={path === href ? "page" : undefined}
-            className={cx("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium", path === href ? "text-accent" : "text-muted")}>
+            className={cx("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", path === href ? "bg-accent-soft text-accent-strong" : "text-muted")}>
             <Icon size={20} aria-hidden /> {label}
           </Link>
         ))}
@@ -256,7 +319,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
       {drawer && (
         <div className="fixed inset-0 z-40 md:hidden">
           <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
-          <div role="dialog" aria-modal="true" aria-label="Menu" className="fade-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-surface p-3">
+          <div role="dialog" aria-modal="true" aria-label="Menu" className="fade-in absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-surface p-3">
             <div className="flex justify-end"><IconButton label="Close menu" autoFocus onClick={() => setDrawer(false)}><X size={18} /></IconButton></div>
             <NavList onNavigate={() => setDrawer(false)} />
           </div>

@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Maximize2, Minimize2, Pause, Play, RotateCcw, ShieldBan, Square, Trash2 } from "lucide-react";
+import { Check, CheckCircle2, Clock, Maximize2, Minimize2, Pause, Play, RotateCcw, ShieldBan, Square, Timer, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMe } from "@/components/me";
 import { useAction, useApi } from "@/components/providers";
-import { Badge, Button, Card, cx, ErrorState, IconButton, Notice, PageHeader, Skeleton, Switch, Tabs } from "@/components/ui";
+import { Badge, Button, Card, cx, ErrorState, IconButton, Notice, PageHeader, Skeleton, StatCard, Switch, Tabs } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { dayLabel, durationLabel, timeOf } from "@/lib/client/format";
 import { zoned } from "@/lib/domain/time";
@@ -80,17 +80,17 @@ export function FocusView() {
     <div className={cx("flex flex-col items-center text-center", immersive && "min-h-dvh justify-center p-6")}>
       {immersive && <div aria-hidden className="breathe pointer-events-none absolute size-[28rem] max-w-full rounded-full bg-accent-soft blur-2xl" />}
       <div className="relative">
-        <p className="mb-1 text-sm font-medium text-muted">
+        <p className="mb-1 text-sm font-semibold text-accent">
           {session ? (session.kind === "focus" ? "Focus" : "Break") : "Ready when you are"}{session?.status === "paused" && " · paused"}
         </p>
         <p className="mb-4 min-h-6 text-lg font-semibold">{session?.task_title ?? (session ? "No task selected" : "")}</p>
-        <div className="relative mx-auto size-72 max-w-full">
+        <div className="relative mx-auto size-72 max-w-full rounded-full bg-accent-soft p-2 shadow-card sm:size-80">
           <svg viewBox="0 0 300 300" className="size-full -rotate-90" aria-hidden>
-            <circle cx="150" cy="150" r={R} fill="none" strokeWidth="10" className="stroke-surface-2" />
-            <circle cx="150" cy="150" r={R} fill="none" strokeWidth="10" strokeLinecap="round" className="stroke-accent transition-[stroke-dashoffset]"
+            <circle cx="150" cy="150" r={R} fill="none" strokeWidth="14" className="stroke-surface" />
+            <circle cx="150" cy="150" r={R} fill="none" strokeWidth="14" strokeLinecap="round" className="stroke-accent transition-[stroke-dashoffset]"
               strokeDasharray={C} strokeDashoffset={C * (1 - progress)} />
           </svg>
-          <p role="timer" className="absolute inset-0 grid place-items-center text-6xl font-light tabular-nums">{formatClock(remaining)}</p>
+          <p role="timer" className="absolute inset-0 grid place-items-center text-6xl font-semibold tabular-nums sm:text-7xl">{formatClock(remaining)}</p>
         </div>
 
         {session ? (
@@ -128,15 +128,16 @@ export function FocusView() {
 
   return (
     <>
-      <PageHeader title="Focus" subtitle="The timer runs on the server, so it survives refreshes, sleep and restarts." />
+      <PageHeader title="Focus" icon={<Timer size={22} />} subtitle="The timer runs on the server, so it survives refreshes, sleep and restarts." />
       {focus.error && <div className="mb-3"><Notice tone="danger">Connection lost. The timer keeps counting; actions will work again once you reconnect.</Notice></div>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card className="py-8">{timer}</Card>
+        <Card className="hero py-8">{timer}</Card>
         <div className="space-y-4">
-          <Card title="Today">
-            <p className="text-2xl font-semibold">{durationLabel(focus.data.today.seconds)}</p>
-            <p className="text-sm text-muted">{focus.data.today.completed} completed {focus.data.today.completed === 1 ? "session" : "sessions"}</p>
-          </Card>
+          <section aria-label="Today" className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+            <StatCard icon={<Clock size={22} />} tone="info" label="Focused today" value={durationLabel(focus.data.today.seconds)} />
+            <StatCard icon={<CheckCircle2 size={22} />} tone="success" label="Sessions today" value={focus.data.today.completed}
+              hint={`${focus.data.today.completed} completed ${focus.data.today.completed === 1 ? "session" : "sessions"}`} />
+          </section>
           <BlockList />
           <Card title="Recent sessions">
             {focus.data.recent.length === 0 ? <p className="text-sm text-muted">No sessions yet.</p> : (

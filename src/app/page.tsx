@@ -71,7 +71,7 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-2 lg:py-20">
+        <section className="hero mx-auto grid max-w-6xl items-center gap-10 rounded-3xl px-4 py-12 sm:px-8 lg:grid-cols-2 lg:py-20">
           <div>
             <h1 className="text-4xl font-semibold leading-tight sm:text-5xl">Know what to do next — and when.</h1>
             <p className="mt-4 max-w-lg text-lg text-muted">
@@ -90,7 +90,7 @@ export default function Landing() {
           <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map(([Icon, title, text]) => (
               <li key={title} className="card p-4">
-                <Icon className="text-accent" size={22} aria-hidden />
+                <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent"><Icon size={22} aria-hidden /></span>
                 <h3 className="mt-3 font-semibold">{title}</h3>
                 <p className="mt-1 text-sm text-muted">{text}</p>
               </li>

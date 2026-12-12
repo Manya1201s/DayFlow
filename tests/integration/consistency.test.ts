@@ -111,3 +111,18 @@ describe("zero-duration focus sessions", () => {
     });
   });
 });
+
+describe("weekly progress inputs", () => {
+  it("reports the unfinished tasks behind each day's completion rate", async () => {
+    const user = await kolkataUser("weekly@example.test");
+    await user.as(async (ctx) => {
+      const done = await tasks.createTask(ctx, newTask({ title: "Done", dueDate: "2026-12-08" }));
+      await ctx.q("update tasks set status = 'done', completed_at = $2 where id = $1", [done.id, "2026-12-08T05:00:00Z"]);
+      await tasks.createTask(ctx, newTask({ title: "Open today", dueDate: "2026-12-08" }));
+      await tasks.createTask(ctx, newTask({ title: "Undated" }));
+      const last = (await analytics(ctx, 7)).series.at(-1)!;
+      assert.equal(last.stillOpen, 1);
+      assert.equal(last.completionRate, last.completed! / (last.completed! + last.stillOpen!));
+    });
+  });
+});

@@ -1,9 +1,9 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, GraduationCap, Lightbulb, ListTodo, AlertTriangle, MessageCircleQuestion, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAction, useApi } from "@/components/providers";
-import { Badge, Button, Card, ErrorState, Notice, PageHeader, Skeleton, Tabs } from "@/components/ui";
+import { Badge, Button, Card, ErrorState, IconTile, Notice, PageHeader, Skeleton, StatCard, Tabs } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { durationLabel, minutesLabel } from "@/lib/client/format";
 import type { coachFacts, Review } from "@/lib/services/ai";
@@ -19,7 +19,7 @@ export function CoachView() {
 
   return (
     <>
-      <PageHeader title="Coach" subtitle="Practical, non-judgmental suggestions based on what you actually did.">
+      <PageHeader title="Coach" icon={<GraduationCap size={22} />} subtitle="Practical, non-judgmental suggestions based on what you actually did.">
         <Tabs label="Review period" value={kind} onChange={setKind} options={[["daily", "Daily guidance"], ["weekly", "Weekly review"]]} />
         <Button variant="primary" busy={ask.isPending} disabled={!data?.configured} onClick={() => ask.mutate(undefined)}><Sparkles size={16} /> Get AI review</Button>
       </PageHeader>
@@ -29,11 +29,12 @@ export function CoachView() {
           {!data.configured && <Notice>AI reviews need <code>OPENAI_API_KEY</code> in <code>.env.local</code>. The measured facts below are available without it.</Notice>}
 
           <Card title={`Measured: ${data.facts.period.from}${kind === "weekly" ? ` to ${data.facts.period.to}` : ""}`}>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[["Completed", data.facts.totals.completed], ["Focus time", durationLabel(data.facts.totals.focusSeconds)], ["Open tasks", data.facts.openTasks.length], ["Overdue", data.facts.overdueCount]].map(([k, v]) => (
-                <div key={k} className="rounded-lg bg-surface-2 p-3"><dt className="text-xs text-muted">{k}</dt><dd className="text-xl font-semibold">{v}</dd></div>
-              ))}
-            </dl>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatCard icon={<CheckCircle2 size={22} />} tone="success" label="Completed" value={data.facts.totals.completed} />
+              <StatCard icon={<Clock size={22} />} tone="info" label="Focus time" value={durationLabel(data.facts.totals.focusSeconds)} />
+              <StatCard icon={<ListTodo size={22} />} label="Open tasks" value={data.facts.openTasks.length} />
+              <StatCard icon={<AlertTriangle size={22} />} tone="warn" label="Overdue" value={data.facts.overdueCount} />
+            </div>
             {data.facts.estimateVersusActualMinutes.length > 0 && (
               <p className="mt-3 text-sm text-muted">
                 On {data.facts.estimateVersusActualMinutes.length} finished tasks with tracked time you estimated{" "}
@@ -44,7 +45,7 @@ export function CoachView() {
           </Card>
 
           {review && (
-            <Card title="AI review">
+            <Card title={<span className="flex items-center gap-2"><Sparkles size={17} className="text-accent" aria-hidden /> AI review</span>} className="hero">
               <p className="text-sm">{review.summary}</p>
               <h3 className="mt-4 text-sm font-semibold">Observations</h3>
               <ul className="mt-1 space-y-1 text-sm">
@@ -57,13 +58,21 @@ export function CoachView() {
             </Card>
           )}
 
-          <Card title="Reflection prompts">
-            <ul className="list-disc pl-5 text-sm text-muted">
-              <li>What is the one thing that would make {kind === "daily" ? "today" : "this week"} feel worthwhile?</li>
-              <li>Which task have you moved more than once, and what would make it smaller?</li>
-              <li>When did focusing feel easiest recently?</li>
+          <section aria-labelledby="reflection">
+            <h2 id="reflection" className="mb-3 text-base font-semibold">Reflection prompts</h2>
+            <ul className="grid gap-3 md:grid-cols-3">
+              {[
+                `What is the one thing that would make ${kind === "daily" ? "today" : "this week"} feel worthwhile?`,
+                "Which task have you moved more than once, and what would make it smaller?",
+                "When did focusing feel easiest recently?",
+              ].map((prompt, i) => (
+                <li key={prompt} className="card flex gap-3 p-4 text-sm font-medium">
+                  <IconTile tone={(["accent", "warn", "info"] as const)[i]}>{i === 1 ? <Lightbulb size={20} /> : <MessageCircleQuestion size={20} />}</IconTile>
+                  <span>{prompt}</span>
+                </li>
+              ))}
             </ul>
-          </Card>
+          </section>
         </div>
       )}
     </>

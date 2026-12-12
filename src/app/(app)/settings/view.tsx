@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Puzzle, Upload } from "lucide-react";
+import { Bell, Database, Download, Palette, Puzzle, Settings, ShieldCheck, SlidersHorizontal, Upload, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -18,6 +18,11 @@ const NOTIFICATIONS = [
   ["notify_habits", "notifyHabits", "Habit reminders"],
   ["notify_focus", "notifyFocus", "Focus session finished"],
   ["notify_schedule", "notifySchedule", "Schedule changes"],
+] as const;
+
+const SECTIONS = [
+  ["profile", "Profile", UserRound], ["planning", "Preferences", SlidersHorizontal], ["appearance", "Appearance", Palette],
+  ["notifications", "Notifications", Bell], ["extension", "Extension", Puzzle], ["security", "Security", ShieldCheck], ["data", "Account and data", Database],
 ] as const;
 
 /** Shrinks an image to a small square before upload. */
@@ -62,8 +67,16 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader title="Settings" />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <PageHeader title="Settings" icon={<Settings size={22} />} subtitle="Your profile, how DayFlow plans, and your data." />
+      <nav aria-label="Settings sections" className="mb-4 flex flex-wrap gap-2">
+        {SECTIONS.map(([id, text, Icon]) => (
+          <a key={id} href={`#${id}`} className="flex min-h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm font-medium text-muted hover:border-accent/40 hover:text-accent-strong">
+            <Icon size={15} aria-hidden /> {text}
+          </a>
+        ))}
+      </nav>
+      <div className="gap-4 lg:columns-2 [&>div]:mb-4 [&>div]:break-inside-avoid [&_section]:scroll-mt-20">
+        <div id="profile">
         <Card title="Profile">
           <div className="mb-3 flex items-center gap-3">
             {profile.avatar
@@ -87,6 +100,9 @@ export function SettingsView() {
           </form>
         </Card>
 
+        </div>
+
+        <div id="planning">
         <Card title="Scheduling preferences">
           <form onSubmit={(e) => { e.preventDefault(); savePrefs.mutate(undefined); }} className="space-y-3">
             <PreferenceFields value={prefs} onChange={setPrefs} />
@@ -94,6 +110,9 @@ export function SettingsView() {
           </form>
         </Card>
 
+        </div>
+
+        <div id="appearance">
         <Card title="Appearance">
           <Field label="Theme">
             <select className="input" value={preferences.theme} onChange={(e) => {
@@ -105,6 +124,8 @@ export function SettingsView() {
             </select>
           </Field>
         </Card>
+
+        </div>
 
         <div id="notifications">
           <Card title="Notifications">
@@ -129,15 +150,17 @@ export function SettingsView() {
           </Card>
         </div>
 
-        <ExtensionCard />
-        <Security />
+        <div id="extension"><ExtensionCard /></div>
+        <div id="security"><Security /></div>
 
+        <div id="data">
         <Card title="Your data">
           <p className="mb-3 text-sm text-muted">Download everything DayFlow stores about you as JSON.</p>
           <a className={buttonClass()} href="/api/account/export" download><Download size={16} /> Export my data</a>
           <hr className="my-4 border-line" />
           <DeleteAccount />
         </Card>
+        </div>
       </div>
     </>
   );
@@ -162,7 +185,7 @@ function ExtensionCard() {
           </div>
         </div>
       )}
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button busy={create.isPending} onClick={() => create.mutate(undefined)}>Create new token</Button>
         <Button variant="ghost" onClick={() => revoke.mutate(undefined)}>Disconnect extension</Button>
       </div>

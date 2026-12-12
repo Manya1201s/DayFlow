@@ -1,9 +1,10 @@
 "use client";
 
+import { AlertTriangle, BarChart3, CheckCircle2, Clock, Target, Timer } from "lucide-react";
 import { useState } from "react";
 import { Bars, Columns } from "@/components/charts";
 import { useApi } from "@/components/providers";
-import { Card, ErrorState, PageHeader, Skeleton, Tabs } from "@/components/ui";
+import { Card, ErrorState, PageHeader, Skeleton, StatCard, Tabs } from "@/components/ui";
 import { dayLabel, durationLabel, minutesLabel, PRIORITY } from "@/lib/client/format";
 import type { analytics } from "@/lib/services/analytics";
 
@@ -15,7 +16,7 @@ export function AnalyticsView() {
   const { data, error, refetch } = useApi<Report>(`analytics?days=${range}`);
 
   const header = (
-    <PageHeader title="Analytics" subtitle="Calculated only from your own records. Hatched areas mean no data, not zero.">
+    <PageHeader title="Analytics" icon={<BarChart3 size={22} />} subtitle="Calculated only from your own records. Hatched areas mean no data, not zero.">
       <Tabs label="Period" value={range} onChange={setRange} options={[["1", "Today"], ["7", "7 days"], ["30", "30 days"]]} />
     </PageHeader>
   );
@@ -36,11 +37,11 @@ export function AnalyticsView() {
     <>
       {header}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="card p-4">
-            <p className="text-xs text-muted">{label}</p>
-            <p className="mt-1 text-2xl font-semibold">{value}</p>
-          </div>
+        {tiles.map(([label, value], i) => (
+          <StatCard key={label} label={label} value={value}
+            tone={(["success", "info", "accent", "warn"] as const)[i]}
+            icon={[<CheckCircle2 key="c" size={22} />, <Clock key="f" size={22} />, <Timer key="s" size={22} />,
+              range === "1" ? <Target key="r" size={22} /> : <AlertTriangle key="o" size={22} />][i]} />
         ))}
       </div>
 

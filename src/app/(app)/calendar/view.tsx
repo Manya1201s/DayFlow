@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { EventDialog, type EventTarget } from "@/components/event-dialog";
 import { useMe } from "@/components/me";
@@ -75,7 +75,7 @@ export function CalendarView() {
 
   return (
     <>
-      <PageHeader title="Calendar" subtitle={`${title} · ${tz}`}>
+      <PageHeader title="Calendar" icon={<CalendarDays size={22} />} subtitle={`${title} · ${tz}`}>
         <Tabs label="Calendar view" value={mode} onChange={setMode} options={[["day", "Day"], ["week", "Week"], ["month", "Month"], ["agenda", "Agenda"]]} />
         <div className="flex items-center">
           <IconButton label="Previous" onClick={() => step(-1)}><ChevronLeft size={18} /></IconButton>
@@ -92,7 +92,7 @@ export function CalendarView() {
               <span className="py-1 text-muted">Deadlines:</span>
               {data.due.map((t) => (
                 <button key={String(t.id)} type="button" onClick={() => setTaskId(String(t.id))}
-                  className={cx("rounded-md bg-surface-2 px-2 py-1", t.status === "done" && "text-muted line-through")}>
+                  className={cx("rounded-full bg-warn-soft px-3 py-1 font-medium text-warn", t.status === "done" && "text-muted line-through")}>
                   {mode === "week" && `${dayLabel(String(t.due_date), { weekday: "short" })} · `}{String(t.title)}
                 </button>
               ))}
@@ -116,11 +116,11 @@ export function CalendarView() {
               return (
                 <button key={day} type="button" onClick={() => { setAnchor(day); setMode("day"); }}
                   aria-label={`${dayLabel(day, { day: "numeric", month: "long" })}, ${count} items`}
-                  className={cx("min-h-16 border-b border-r border-line p-1 text-left align-top hover:bg-surface-2 sm:min-h-24", day.slice(0, 7) !== anchor.slice(0, 7) && "opacity-45")}>
-                  <span className={cx("inline-grid size-6 place-items-center rounded-full text-xs", day === current && "bg-accent font-semibold text-on-accent")}>{Number(day.slice(8))}</span>
+                  className={cx("flex min-h-16 flex-col items-stretch border-b border-r border-line p-1 text-left transition-colors hover:bg-accent-soft sm:min-h-28", day === current && "bg-accent-soft", day.slice(0, 7) !== anchor.slice(0, 7) && "opacity-50")}>
+                  <span className={cx("inline-grid size-7 place-items-center rounded-full text-xs font-semibold", day === current && "bg-accent text-on-accent")}>{Number(day.slice(8))}</span>
                   <span className="hidden sm:block">
-                    {entries.slice(0, 3).map((e) => <span key={e.id} className="mt-0.5 block truncate text-[11px]">{timeOf(e.start, tz)} {e.title}</span>)}
-                    {due.slice(0, 2).map((t) => <span key={String(t.id)} className="mt-0.5 block truncate text-[11px] text-warn">Due: {String(t.title)}</span>)}
+                    {entries.slice(0, 3).map((e) => <span key={e.id} className={cx("mt-0.5 block truncate rounded-md px-1 py-0.5 text-[11px] font-medium", e.tone === "event" ? "bg-info-soft text-info" : "bg-accent-soft text-accent-strong")}>{timeOf(e.start, tz)} {e.title}</span>)}
+                    {due.slice(0, 2).map((t) => <span key={String(t.id)} className="mt-0.5 block truncate rounded-md bg-warn-soft px-1 py-0.5 text-[11px] font-medium text-warn">Due: {String(t.title)}</span>)}
                     {count > 5 && <span className="text-[11px] text-muted">+{count - 5} more</span>}
                   </span>
                   {count > 0 && <span className="mt-1 block text-center text-[11px] text-accent sm:hidden">{count}</span>}

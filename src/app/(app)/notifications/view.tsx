@@ -1,6 +1,6 @@
 "use client";
 
-import { BellOff } from "lucide-react";
+import { Bell, BellOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Notification } from "@/components/app-shell";
@@ -17,13 +17,13 @@ export function NotificationsView() {
 
   return (
     <>
-      <PageHeader title="Notifications" subtitle={data && `${data.unread} unread`}>
+      <PageHeader title="Notifications" icon={<Bell size={22} />} subtitle={data && `${data.unread} unread`}>
         <Button disabled={!data?.unread} onClick={() => read.mutate(null)}>Mark all read</Button>
         <Link href="/settings#notifications" className="text-sm text-accent hover:underline">Preferences</Link>
       </PageHeader>
       {error ? <ErrorState error={error} retry={refetch} /> : !data ? <Skeleton /> : (
         <>
-          <ul className="card divide-y divide-line">
+          <ul className="card divide-y divide-line overflow-hidden">
             {data.items.map((n) => (
               <li key={n.id} className={cx("flex flex-wrap items-center gap-3 p-3 text-sm", !n.read_at && "bg-accent-soft/50")}>
                 <div className="min-w-0 flex-1">

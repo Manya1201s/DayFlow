@@ -19,4 +19,5 @@ export function durationLabel(seconds: number) {
 }
 
 export const PRIORITY = ["", "Low", "Medium", "High", "Urgent"];
+export const PRIORITY_TONE = ["neutral", "neutral", "info", "warn", "danger"] as const;
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

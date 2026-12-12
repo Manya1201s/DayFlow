@@ -39,7 +39,7 @@ test("buttons never wrap, dialogs fit and the drawer is accessible at every widt
   await expect(progress).toContainText("1 of 1 on today's list done");
   await expect(progress).toContainText("2 other open tasks aren't due yet and aren't counted");
   await expect(progress.getByText("Open (all)")).toBeVisible();
-  await expect(progress.getByText("Focused").locator("xpath=following-sibling::p")).toHaveText("0m");
+  await expect(progress.getByText("Focus time", { exact: true }).locator("xpath=following-sibling::p[1]")).toHaveText("0m");
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });

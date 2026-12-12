@@ -25,7 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 md:bottom-4 md:items-end">
           {toasts.map((t) => (
             <div key={t.id} role={t.error ? "alert" : "status"}
-              className={`fade-in pointer-events-auto max-w-sm rounded-lg px-4 py-2.5 text-sm shadow-lg ${t.error ? "bg-danger-soft text-danger" : "bg-ink text-bg"}`}>
+              className={`fade-in pointer-events-auto max-w-sm rounded-xl border border-line px-4 py-3 text-sm font-medium shadow-xl ${t.error ? "bg-danger-soft text-danger" : "bg-ink text-bg"}`}>
               {t.text}
             </div>
           ))}

@@ -3,7 +3,7 @@
 import { Check, Flame, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useAction, useApi } from "@/components/providers";
-import { Button, Card, Confirm, cx, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, Skeleton } from "@/components/ui";
+import { Button, Card, Confirm, cx, EmptyState, ErrorState, Field, IconButton, IconTile, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { dayLabel, WEEKDAYS } from "@/lib/client/format";
 import { addDays, dateRange, weekday, weekStart } from "@/lib/domain/time";
@@ -32,7 +32,7 @@ export function HabitsView() {
 
   return (
     <>
-      <PageHeader title="Habits" subtitle="Small, repeated actions. Streaks use your time zone.">
+      <PageHeader title="Habits" icon={<Repeat size={22} />} subtitle="Small, repeated actions. Streaks use your time zone.">
         <Button variant="primary" onClick={() => setEditing({ name: "" })}><Plus size={16} /> New habit</Button>
       </PageHeader>
 
@@ -50,17 +50,25 @@ export function HabitsView() {
         {data.habits.map((h) => {
           const done = new Set(h.history);
           return (
-            <Card key={h.id} title={h.name} action={
+            <Card key={h.id} title={<span className="flex items-center gap-3"><IconTile tone="warn"><Flame size={20} /></IconTile><span className="min-w-0 break-words">{h.name}</span></span>} action={
               <div className="flex">
                 <IconButton label={`Edit ${h.name}`} onClick={() => setEditing(h)}><Pencil size={15} /></IconButton>
                 <IconButton label={`Delete ${h.name}`} onClick={() => setRemoving(h)}><Trash2 size={15} /></IconButton>
               </div>
             }>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-                <span className="flex items-center gap-1 text-ink"><Flame size={16} className="text-warn" /> {h.stats.current} {h.stats.unit} streak</span>
+                <span className="rounded-full bg-warn-soft px-2.5 py-1 font-semibold text-warn">{h.stats.current} {h.stats.unit} streak</span>
                 <span>Best {h.stats.longest}</span>
                 <span>{h.stats.rate === null ? "No rate yet" : `${Math.round(h.stats.rate * 100)}% recently`}</span>
                 <span>{h.frequency === "daily" ? "Every day" : h.frequency === "weekly" ? `${h.weekly_target}× a week` : h.days.map((d) => WEEKDAYS[d]).join(" ")}</span>
+              </div>
+
+              <div className="mt-4 flex items-center gap-3 text-xs text-muted">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-accent-soft" role="progressbar" aria-label={`${h.name}: check-ins in the last 7 days`}
+                  aria-valuemin={0} aria-valuemax={7} aria-valuenow={week.filter((d) => done.has(d)).length}>
+                  <div className="h-full rounded-full bg-success-vivid" style={{ width: `${(week.filter((d) => done.has(d)).length / 7) * 100}%` }} />
+                </div>
+                {week.filter((d) => done.has(d)).length} of last 7 days
               </div>
 
               <div className="mt-3 grid grid-cols-7 gap-1">
@@ -69,8 +77,8 @@ export function HabitsView() {
                   return (
                     <button key={d} type="button" aria-pressed={on} aria-label={`${h.name} on ${dayLabel(d)}`}
                       onClick={() => log.mutate({ id: h.id, day: d, done: !on })}
-                      className={cx("flex min-h-12 flex-col items-center justify-center rounded-lg border text-[11px]",
-                        on ? "border-accent bg-accent text-on-accent" : due(h, d) ? "border-line hover:bg-surface-2" : "border-transparent text-muted")}>
+                      className={cx("flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11px] font-medium transition-colors",
+                        on ? "border-accent bg-accent text-on-accent" : due(h, d) ? "border-line hover:bg-accent-soft" : "border-transparent text-muted")}>
                       <span>{d === today ? "Today" : dayLabel(d, { weekday: "short" })}</span>
                       {on ? <Check size={14} /> : <span>{Number(d.slice(8))}</span>}
                     </button>

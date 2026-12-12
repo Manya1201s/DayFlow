@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RefreshCw, Sparkles, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, Sparkles, Trash2, Undo2, Wand2, Waypoints } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMe } from "@/components/me";
@@ -115,7 +115,7 @@ export function Planner() {
 
   return (
     <>
-      <PageHeader title="Planner" subtitle="A timetable built from your tasks, commitments and preferences.">
+      <PageHeader title="Planner" icon={<Waypoints size={22} />} subtitle="A timetable built from your tasks, commitments and preferences.">
         <Tabs label="Planning range" value={span} onChange={setSpan} options={[["1", "Day"], ["7", "Week"]]} />
         <div className="flex items-center">
           <IconButton label="Previous" onClick={() => setDay(addDays(day, -Number(span)))}><ChevronLeft size={18} /></IconButton>
@@ -124,7 +124,7 @@ export function Planner() {
         </div>
       </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="card mb-4 flex flex-wrap items-center gap-2 p-3">
         <Button variant="primary" busy={generate.isPending} disabled={day < current} onClick={request}>
           {draft ? <RefreshCw size={16} /> : <Wand2 size={16} />} {draft ? "Regenerate" : "Generate timetable"}
         </Button>

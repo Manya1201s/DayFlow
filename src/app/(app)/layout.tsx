@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { getUser } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { getDb } from "@/lib/db";
 import { ensureProfile, getPreferences } from "@/lib/services/common";
 
@@ -16,5 +17,5 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return { email: user.email, profile: await ensureProfile(ctx), preferences: await getPreferences(ctx) };
   });
   if (!me.profile.onboarded_at) redirect("/onboarding");
-  return <AppShell me={me}>{children}</AppShell>;
+  return <AppShell me={me} mode={config.mode}>{children}</AppShell>;
 }

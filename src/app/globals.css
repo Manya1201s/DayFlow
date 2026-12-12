@@ -1,18 +1,26 @@
 @import "tailwindcss";
 
-/* DayFlow identity: calm pine-teal on warm neutrals, with an amber highlight. */
+/* DayFlow identity: lavender and rich purple on soft white. Dark mode keeps the same hues. */
 :root {
-  --bg: #f7f7f4; --surface: #ffffff; --surface-2: #f0f0ec; --border: #e3e3dc;
-  --text: #17201e; --muted: #5c6663; --accent: #0b7a6f; --accent-strong: #075e55; --accent-soft: #e0f2ee;
-  --on-accent: #ffffff; --danger: #b42318; --danger-soft: #fdecea; --warn: #9a5b00; --warn-soft: #fdf1da;
-  --chart-1: #0d8f82; --chart-2: #c2630a;
+  --bg: #f7f6ff; --surface: #ffffff; --surface-2: #f2f0fb; --border: #e9e6f3;
+  --text: #19172b; --muted: #65627c; --accent: #7047e8; --accent-strong: #5430c7; --accent-soft: #efebff;
+  --on-accent: #ffffff; --danger: #c22b3a; --danger-soft: #fdecee; --warn: #8a5600; --warn-soft: #fef2da;
+  --success: #0c7a55; --success-soft: #e0f7ee; --info: #1c66ae; --info-soft: #e6f2fd;
+  --success-vivid: #20b981; --warn-vivid: #f5a623; --info-vivid: #3994e8;
+  --chart-1: #7047e8; --chart-2: #d98a0b;
+  --shadow: 0 1px 2px rgb(60 40 130 / 0.05), 0 8px 24px -12px rgb(60 40 130 / 0.14);
+  --hero: linear-gradient(120deg, #ece6ff 0%, #f1eeff 55%, #e6f1ff 100%);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #101413; --surface: #181c1c; --surface-2: #222827; --border: #2e3634;
-  --text: #e9efed; --muted: #9ba8a4; --accent: #3cc0ae; --accent-strong: #62d3c3; --accent-soft: #16322e;
-  --on-accent: #04201c; --danger: #ff8a7a; --danger-soft: #3a1d1a; --warn: #f0b45a; --warn-soft: #352813;
-  --chart-1: #1f9e90; --chart-2: #d9771f;
+  --bg: #12101f; --surface: #1b182d; --surface-2: #252140; --border: #332e52;
+  --text: #efedfb; --muted: #aca8c8; --accent: #a58bff; --accent-strong: #c2b0ff; --accent-soft: #2d2556;
+  --on-accent: #180f38; --danger: #ff9aa2; --danger-soft: #401d2a; --warn: #f5bf62; --warn-soft: #3a2c14;
+  --success: #5fd9ac; --success-soft: #123528; --info: #8cc4f7; --info-soft: #152f4a;
+  --success-vivid: #2fc78f; --warn-vivid: #f5a623; --info-vivid: #4aa3f0;
+  --chart-1: #9276f5; --chart-2: #d9891f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.55);
+  --hero: linear-gradient(120deg, #2a2152 0%, #211c40 55%, #182a45 100%);
   color-scheme: dark;
 }
 
@@ -22,7 +30,11 @@
   --color-accent: var(--accent); --color-accent-strong: var(--accent-strong); --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent); --color-danger: var(--danger); --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
+  --color-success: var(--success); --color-success-soft: var(--success-soft);
+  --color-info: var(--info); --color-info-soft: var(--info-soft);
+  --color-success-vivid: var(--success-vivid); --color-warn-vivid: var(--warn-vivid); --color-info-vivid: var(--info-vivid);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2);
+  --shadow-card: var(--shadow);
   --font-sans: ui-sans-serif, system-ui, "Segoe UI Variable", "Segoe UI", Roboto, sans-serif;
 }
 
@@ -38,18 +50,22 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 
 @layer components {
   .input {
-    @apply w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted min-h-10;
+    @apply w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted min-h-10 transition-colors hover:border-accent/40;
   }
-  .card { @apply rounded-xl border border-line bg-surface; }
+  .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  .card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:border-accent/40; }
+  .hero { background: var(--hero); }
   .label { @apply mb-1 block text-xs font-medium text-muted; }
 }
 
 dialog.modal { margin: auto; width: min(34rem, calc(100vw - 1.5rem)); max-height: min(90dvh, 52rem); }
-dialog.modal::backdrop { background: rgb(8 14 13 / 0.55); }
+dialog.modal::backdrop { background: rgb(25 18 54 / 0.5); backdrop-filter: blur(2px); }
 
 @media (prefers-reduced-motion: no-preference) {
+  .card-hover:hover { will-change: transform; }
   .fade-in { animation: fade-in 180ms ease-out both; }
   .breathe { animation: breathe 9s ease-in-out infinite; }
 }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes breathe { 50% { transform: scale(1.12); opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .card-hover:hover { transform: none; } }
