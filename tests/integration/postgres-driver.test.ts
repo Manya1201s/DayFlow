@@ -73,4 +73,29 @@ describe("postgres driver", () => {
       assert.equal((await focus.actOnSession(c, s.id, "pause")).status, "paused");
     });
   });
+  it("runs every focus timer control through the production driver", async () => {
+    const u = await user("timer@example.test");
+    const start = () => u.as((c) => focus.startSession(c, { taskId: null, kind: "focus", minutes: 25, requestId: crypto.randomUUID() }));
+    const act = (id: string, a: Parameters<typeof focus.actOnSession>[2]) => u.as((c) => focus.actOnSession(c, id, a));
+    const back = (id: string, seconds: number) => u.as((c) => c.q(`update focus_sessions set started_at = started_at - interval '${seconds} seconds' where id = $1`, [id]));
+
+    const s = await start();
+    assert.equal(typeof s.started_at, "string");
+    assert.equal((await act(s.id, "pause")).status, "paused");
+    assert.equal((await act(s.id, "resume")).status, "running");
+    const reset = await act(s.id, "reset");
+    assert.deepEqual([reset.status, reset.paused_seconds, reset.paused_at], ["paused", 0, reset.started_at]);
+    assert.equal((await act(s.id, "resume")).status, "running");
+    await back(s.id, 30);
+    const done = await act(s.id, "complete");
+    assert.equal(done.status, "completed");
+    assert.ok(done.duration_seconds! >= 30);
+
+    const other = await start();
+    await back(other.id, 30);
+    const cancelled = await act(other.id, "cancel");
+    assert.equal(cancelled.status, "cancelled");
+    const rows = await u.as((c) => c.q<{ status: string }>("select status from focus_sessions order by started_at"));
+    assert.deepEqual(rows.map((r) => r.status).sort(), ["cancelled", "completed"], "exactly two sessions, no duplicates");
+  });
 });

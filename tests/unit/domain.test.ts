@@ -5,6 +5,8 @@ import { addMonths, expandEvents, nextDate, type EventRow } from "../../src/lib/
 import { habitStats, type HabitRule } from "../../src/lib/domain/habits.ts";
 import { elapsedSeconds, formatClock, remainingSeconds, type TimerState } from "../../src/lib/domain/timer.ts";
 import { normalizeDomain } from "../../src/lib/domain/domains.ts";
+import { layoutLanes } from "../../src/lib/domain/grid-layout.ts";
+import { resolveAppUrl, secureCookiesFor } from "../../src/lib/app-url.ts";
 import { eventInput, password, taskCreate, taskQuery } from "../../src/lib/schemas.ts";
 
 describe("time", () => {
@@ -96,5 +98,50 @@ describe("validation", () => {
     assert.equal(password.safeParse("short").success, false);
     assert.equal(eventInput.safeParse({ title: "x", startsAt: "2026-12-08T10:00:00Z", endsAt: "2026-12-08T09:00:00Z" }).success, false);
     assert.equal(taskQuery.safeParse({ sort: "id; drop table tasks" }).success, false);
+  });
+});
+
+describe("timeline lanes", () => {
+  // Minutes from midnight. 23 minutes is the drawn height of the smallest block.
+  const at = (h: number, m = 0) => h * 60 + m;
+  const lanesOf = (items: { id: string; from: number; to: number }[], min = 23) =>
+    Object.fromEntries(layoutLanes(items, min).map((p) => [p.id, `${p.lane}/${p.lanes}`]));
+
+  it("keeps back-to-back blocks of normal length in one full-width lane", () => {
+    assert.deepEqual(lanesOf([{ id: "a", from: at(9), to: at(10) }, { id: "b", from: at(10), to: at(11) }]), { a: "0/1", b: "0/1" });
+  });
+  it("puts a short break beside the block that starts right after it instead of on top of it", () => {
+    const out = lanesOf([
+      { id: "task1", from: at(9), to: at(10) },
+      { id: "break", from: at(10), to: at(10, 5) },
+      { id: "task2", from: at(10, 5), to: at(11) },
+    ]);
+    assert.deepEqual(out, { task1: "0/1", break: "0/2", task2: "1/2" });
+  });
+  it("separates several very short items in a row", () => {
+    const out = lanesOf([{ id: "x", from: at(12), to: at(12, 5) }, { id: "y", from: at(12, 5), to: at(12, 10) }, { id: "z", from: at(12, 10), to: at(12, 15) }]);
+    assert.equal(new Set(Object.values(out)).size, 3, JSON.stringify(out));
+  });
+  it("lets a short item share a lane once its drawn box has ended", () => {
+    assert.deepEqual(lanesOf([{ id: "s", from: at(9), to: at(9, 5) }, { id: "t", from: at(9, 30), to: at(10) }]), { s: "0/1", t: "0/1" });
+  });
+  it("still separates real overlaps", () => {
+    assert.deepEqual(lanesOf([{ id: "a", from: at(9), to: at(11) }, { id: "b", from: at(10), to: at(12) }], 0), { a: "0/2", b: "1/2" });
+  });
+});
+
+describe("public app address", () => {
+  it("prefers APP_URL, falls back to the Vercel production domain, and only then to localhost", () => {
+    assert.equal(resolveAppUrl({ APP_URL: "https://example.test/" }), "https://example.test");
+    assert.equal(resolveAppUrl({ VERCEL: "1", VERCEL_PROJECT_PRODUCTION_URL: "dayflow-ai-self.vercel.app" }), "https://dayflow-ai-self.vercel.app");
+    assert.equal(resolveAppUrl({ APP_URL: "https://custom.test", VERCEL: "1", VERCEL_PROJECT_PRODUCTION_URL: "x.vercel.app" }), "https://custom.test");
+    assert.equal(resolveAppUrl({ VERCEL_PROJECT_PRODUCTION_URL: "x.vercel.app" }), "http://localhost:3000", "only trusted on Vercel");
+    assert.equal(resolveAppUrl({}), "http://localhost:3000");
+  });
+  it("uses secure cookies over https and always on Vercel", () => {
+    assert.equal(secureCookiesFor({ APP_URL: "https://example.test" }), true);
+    assert.equal(secureCookiesFor({ VERCEL: "1" }), true);
+    assert.equal(secureCookiesFor({ APP_URL: "http://localhost:3000" }), false);
+    assert.equal(secureCookiesFor({}), false);
   });
 });

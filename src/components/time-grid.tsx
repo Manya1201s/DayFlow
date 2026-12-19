@@ -3,6 +3,7 @@
 // Day/week timeline with pointer-based drag to move and resize (mouse and touch).
 // Every block is also a button, so editing works from the keyboard.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { layoutLanes } from "@/lib/domain/grid-layout";
 import { atMinutes, zoned } from "@/lib/domain/time";
 import { dayLabel, timeOf } from "@/lib/client/format";
 import { cx } from "./ui";
@@ -26,27 +27,10 @@ const TONES = {
   done: "bg-surface-2 border-accent text-muted line-through",
 };
 
-/** Places overlapping items side by side. */
-function layout<T extends { from: number; to: number }>(items: T[]) {
-  const sorted = [...items].sort((a, b) => a.from - b.from || a.to - b.to);
-  const out: (T & { lane: number; lanes: number })[] = [];
-  let group: (T & { lane: number; lanes: number })[] = [];
-  let groupEnd = 0;
-  const flush = () => {
-    const lanes = Math.max(0, ...group.map((g) => g.lane + 1));
-    for (const g of group) out.push({ ...g, lanes });
-    group = [];
-  };
-  for (const item of sorted) {
-    if (item.from >= groupEnd) flush();
-    let lane = 0;
-    while (group.some((g) => g.lane === lane && g.to > item.from)) lane++;
-    group.push({ ...item, lane, lanes: 1 });
-    groupEnd = Math.max(groupEnd, item.to);
-  }
-  flush();
-  return out;
-}
+/** Smallest drawn block height, so that 5-minute items stay readable and clickable. */
+const MIN_HEIGHT = 18;
+/** The same height in minutes, plus the 2px gap below each block: the lane layout must use what is drawn. */
+const MIN_MINUTES = ((MIN_HEIGHT + 2) / HOUR) * 60;
 
 interface Drag { id: string; mode: "move" | "resize"; x: number; y: number; dMin: number; dDay: number; width: number }
 
@@ -131,9 +115,9 @@ export function TimeGrid({ days, timeZone, items, today, startHour = 7, endHour 
                 {day === now.date && now.minutes >= first * 60 && now.minutes <= last * 60 && (
                   <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-danger" style={{ top: px(now.minutes) }} aria-label={`Current time ${now.time}`} />
                 )}
-                {layout(placed.filter((p) => p.day === day)).map((p) => {
+                {layoutLanes(placed.filter((p) => p.day === day), MIN_MINUTES).map((p) => {
                   const dragging = drag?.id === p.item.id ? drag : null;
-                  const height = Math.max(18, px(p.to + (dragging?.mode === "resize" ? dragging.dMin : 0)) - px(p.from) - 2);
+                  const height = Math.max(MIN_HEIGHT,px(p.to + (dragging?.mode === "resize" ? dragging.dMin : 0)) - px(p.from) - 2);
                   const range = `${timeOf(p.item.start, timeZone)}–${timeOf(p.item.end, timeZone)}`;
                   const dDay = dragging ? Math.min(days.length - 1 - column, Math.max(-column, dragging.dDay)) : 0;
                   return (

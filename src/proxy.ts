@@ -1,6 +1,7 @@
 // Keeps Supabase session cookies fresh. Local mode needs no refresh.
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { secureCookiesFor } from "./lib/app-url.ts";
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -9,7 +10,7 @@ export async function proxy(request: NextRequest) {
   if (!url || !key) return response;
 
   const client = createServerClient(url, key, {
-    cookieOptions: { httpOnly: true, sameSite: "lax", secure: (process.env.APP_URL ?? "").startsWith("https://") },
+    cookieOptions: { httpOnly: true, sameSite: "lax", secure: secureCookiesFor(process.env) },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {

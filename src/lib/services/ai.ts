@@ -26,15 +26,39 @@ function client(config: AiConfig) {
   return new OpenAI({ apiKey: config.apiKey, timeout: 60_000, maxRetries: 1 });
 }
 
+/** What went wrong at OpenAI. A valid-looking key can still fail for billing, model access or rate limits. */
+export type ProviderProblem =
+  | "invalid_api_key" | "insufficient_quota" | "rate_limit_exceeded" | "model_not_found" | "permission_denied" | "unavailable";
+
+/** Classifies an OpenAI failure from its HTTP status and error code/type (never from anything secret). */
+export function classifyProviderError(status: number | undefined, code?: string | null, type?: string | null): ProviderProblem {
+  const label = `${code ?? ""} ${type ?? ""}`.toLowerCase();
+  if (status === 401 || label.includes("invalid_api_key")) return "invalid_api_key";
+  // 429 means two different things: out of credit (retrying cannot help) or simply too many requests.
+  if (/quota|billing|credit/.test(label)) return "insufficient_quota";
+  if (status === 429) return "rate_limit_exceeded";
+  if (status === 404 || label.includes("model_not_found")) return "model_not_found";
+  if (status === 403) return "permission_denied";
+  return "unavailable";
+}
+
+export const PROVIDER_MESSAGES: Record<ProviderProblem, string> = {
+  invalid_api_key: "OpenAI rejected the API key (invalid_api_key). The server's OPENAI_API_KEY must be replaced with a valid key.",
+  insufficient_quota: "The OpenAI account has no API credit available (insufficient_quota). Add credit under OpenAI Billing; retrying will not help until then.",
+  rate_limit_exceeded: "OpenAI is receiving too many requests right now (rate_limit_exceeded). Wait a minute and try again.",
+  model_not_found: "The configured OpenAI model is not available to this account (model_not_found). Check OPENAI_MODEL.",
+  permission_denied: "OpenAI refused access for this key (permission denied). Check that its project may use the configured model.",
+  unavailable: "The AI service could not complete the request. Try again.",
+};
+
 /** Turns provider failures into messages a user can act on. */
 function providerError(error: unknown): never {
   if (error instanceof AppError) throw error;
   if (error instanceof OpenAI.APIError) {
-    console.error("[ai] OpenAI error", error.status, error.code);
-    if (error.status === 401) throw new AppError(502, "OpenAI rejected the API key. Check OPENAI_API_KEY.");
-    if (error.status === 429) throw new AppError(502, "OpenAI rate limit or quota reached. Try again later.");
-    if (error.status === 404) throw new AppError(502, "The configured OpenAI model is not available. Check OPENAI_MODEL.");
-    throw new AppError(502, "The AI service could not complete the request. Try again.");
+    const problem = classifyProviderError(error.status, error.code, error.type);
+    // Status, code and request id identify the failure in the server logs without exposing keys or content.
+    console.error("[ai] OpenAI error", { status: error.status ?? "network", code: error.code, type: error.type, problem, requestId: error.requestID });
+    throw new AppError(502, PROVIDER_MESSAGES[problem]);
   }
   throw error;
 }

@@ -18,7 +18,7 @@ check there first.
 
 | Name | Secret | Default | Purpose |
 |---|---|---|---|
-| `APP_URL` | no | `http://localhost:3000` | Public address. An `https://` value turns on secure cookies. `start-dayflow.ps1` sets it to the port it picks. |
+| `APP_URL` | no | `http://localhost:3000`; on Vercel, `https://` + the project's production domain | Public address used in email and sign-in links. An `https://` value (or running on Vercel) turns on secure cookies. Set it explicitly in production, especially with a custom domain. `start-dayflow.ps1` sets it to the port it picks. |
 | `DAYFLOW_ALLOW_LOCAL_MODE` | no | off | `1` allows the built app to run without Supabase. Never set it on a public deployment. |
 | `LOCAL_REQUIRE_EMAIL_VERIFICATION` | no | off | `1` requires verification; the "emails" are files in `.dayflow\outbox`. Local mode only. |
 | `NEXT_PUBLIC_SUPABASE_URL` | no (sent to browsers) | empty | Supabase project URL. Setting both Supabase values switches to Supabase mode. |

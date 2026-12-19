@@ -15,7 +15,9 @@ export function CoachView() {
   const { data, error, refetch } = useApi<Data>(`ai/coach?kind=${kind}`);
   const [review, setReview] = useState<Review | null>(null);
   const ask = useAction(() => api<Review>("ai/coach", "POST", { kind }), { onDone: setReview });
-  useEffect(() => setReview(null), [kind]);
+  // A review or a failure belongs to the period it was asked for.
+  const { reset } = ask;
+  useEffect(() => { setReview(null); reset(); }, [kind, reset]);
 
   return (
     <>
@@ -43,6 +45,14 @@ export function CoachView() {
               </p>
             )}
           </Card>
+
+          {ask.isPending && <Notice tone="accent">Writing your {kind === "daily" ? "daily guidance" : "weekly review"} from the measured facts below…</Notice>}
+          {ask.isError && (
+            <div role="alert" className="flex items-start gap-2 rounded-2xl border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
+              <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
+              <p><span className="font-semibold">The AI review failed.</span> {ask.error.message} The measured facts below are unaffected.</p>
+            </div>
+          )}
 
           {review && (
             <Card title={<span className="flex items-center gap-2"><Sparkles size={17} className="text-accent" aria-hidden /> AI review</span>} className="hero">

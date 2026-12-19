@@ -13,6 +13,7 @@ import * as account from "../../src/lib/services/account.ts";
 import { generateReminders, listNotifications, markRead } from "../../src/lib/services/notifications.ts";
 import { analytics } from "../../src/lib/services/analytics.ts";
 import { dashboard } from "../../src/lib/services/dashboard.ts";
+import { elapsedSeconds, remainingSeconds } from "../../src/lib/domain/timer.ts";
 
 let db: Db;
 let alice: Awaited<ReturnType<typeof createUser>>;
@@ -169,7 +170,10 @@ describe("focus sessions", () => {
     assert.equal((await act("pause")).status, "paused");
     assert.equal((await act("pause")).status, "paused");
     assert.equal((await act("resume")).status, "running");
-    assert.equal((await act("reset")).paused_seconds, 0);
+    const reset = await act("reset");
+    assert.equal(reset.paused_seconds, 0);
+    assert.equal(reset.status, "paused", "reset stops the countdown until the user starts it again");
+    assert.equal((await act("resume")).status, "running");
     // Some time must have been focused for the session to count as completed (see consistency.test.ts for 0s).
     await alice.as((ctx) => ctx.q("update focus_sessions set started_at = clock_timestamp() - interval '5 seconds' where id = $1", [first.id]));
     const done = await act("complete");
@@ -177,6 +181,58 @@ describe("focus sessions", () => {
     assert.ok(done.duration_seconds! >= 5);
     assert.equal((await act("cancel")).status, "completed");
   });
+  it("reset stops the countdown at the full planned length and records nothing", async () => {
+    const s = await alice.as((ctx) => focus.startSession(ctx, { taskId: null, kind: "focus", minutes: 25, requestId: crypto.randomUUID() }));
+    // Ten minutes of focus, then reset.
+    await alice.as((ctx) => ctx.q("update focus_sessions set started_at = clock_timestamp() - interval '10 minutes' where id = $1", [s.id]));
+    const reset = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "reset"));
+    assert.equal(reset.status, "paused", "the countdown is stopped");
+    assert.equal(reset.planned_seconds, 1500, "the configured length is kept");
+    const later = new Date(Date.parse(reset.paused_at!) + 60_000);
+    assert.equal(remainingSeconds(reset, later), 1500, "no time passes while it waits");
+    assert.equal(elapsedSeconds(reset, later), 0);
+    const [{ finished }] = await alice.as((ctx) => ctx.q<{ finished: number }>("select count(*)::int as finished from focus_sessions where id = $1 and status in ('completed', 'cancelled')", [s.id]));
+    assert.equal(finished, 0, "reset never completes or cancels the session");
+
+    // Completing straight after a reset has nothing to record, so it is never stored as a completed session.
+    const done = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "complete"));
+    assert.equal(done.status, "cancelled");
+    assert.equal(done.duration_seconds, 0);
+  });
+
+  it("pause keeps the remaining time, resume continues from it, complete records the active time", async () => {
+    const s = await alice.as((ctx) => focus.startSession(ctx, { taskId: null, kind: "focus", minutes: 25, requestId: crypto.randomUUID() }));
+    await alice.as((ctx) => ctx.q("update focus_sessions set started_at = clock_timestamp() - interval '90 seconds' where id = $1", [s.id]));
+    const paused = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "pause"));
+    const left = remainingSeconds(paused, new Date());
+    assert.ok(left <= 1410 && left >= 1405, `about 23.5 minutes left, got ${left}`);
+    // Time spent paused does not count.
+    await alice.as((ctx) => ctx.q("update focus_sessions set paused_at = paused_at - interval '5 minutes', started_at = started_at - interval '5 minutes' where id = $1", [s.id]));
+    const resumed = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "resume"));
+    assert.equal(resumed.status, "running");
+    assert.ok(Math.abs(remainingSeconds(resumed, new Date()) - left) <= 2, "resumes from the preserved remaining time");
+    const done = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "complete"));
+    assert.equal(done.status, "completed");
+    assert.ok(done.duration_seconds! >= 90 && done.duration_seconds! < 100, `records active time only, got ${done.duration_seconds}`);
+  });
+
+  it("cancel stops the session, never marks it completed, and keeps it in history", async () => {
+    const s = await alice.as((ctx) => focus.startSession(ctx, { taskId: null, kind: "focus", minutes: 25, requestId: crypto.randomUUID() }));
+    await alice.as((ctx) => ctx.q("update focus_sessions set started_at = clock_timestamp() - interval '2 minutes' where id = $1", [s.id]));
+    const cancelled = await alice.as((ctx) => focus.actOnSession(ctx, s.id, "cancel"));
+    assert.equal(cancelled.status, "cancelled");
+    assert.equal((await alice.as((ctx) => focus.actOnSession(ctx, s.id, "complete"))).status, "cancelled", "a cancelled session cannot be completed later");
+    assert.equal((await alice.as((ctx) => focus.activeSession(ctx))).session, null);
+    assert.ok((await alice.as((ctx) => focus.recentSessions(ctx))).some((r) => r.id === s.id && r.status === "cancelled"));
+  });
+
+  it("another user cannot act on a session", async () => {
+    const s = await alice.as((ctx) => focus.startSession(ctx, { taskId: null, kind: "focus", minutes: 25, requestId: crypto.randomUUID() }));
+    await assert.rejects(bob.as((ctx) => focus.actOnSession(ctx, s.id, "cancel")), /not found/);
+    assert.equal((await alice.as((ctx) => focus.activeSession(ctx))).session?.status, "running");
+    await alice.as((ctx) => focus.actOnSession(ctx, s.id, "cancel"));
+  });
+
   it("auto-completes an expired session and caps its duration", async () => {
     const s = await alice.as((ctx) => focus.startSession(ctx, { taskId: null, kind: "focus", minutes: 1, requestId: crypto.randomUUID() }));
     await db.asSystem((q) => q("update focus_sessions set started_at = now() - interval '3 hours' where id = $1", [s.id]));

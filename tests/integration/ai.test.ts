@@ -135,6 +135,85 @@ describe("assistant", () => {
     server.removeAllListeners("request");
     server.on("request", original);
   });
+
+  it("tells each OpenAI failure apart, and saves nothing when one happens", async () => {
+    const u = await createUser(db, "categories@example.test");
+    const original = server.listeners("request")[0] as (...a: any[]) => void;
+    let calls = 0;
+    const failWith = (status: number, error: object) => {
+      server.removeAllListeners("request");
+      server.on("request", (req, res) => {
+        calls++;
+        req.resume();
+        res.setHeader("content-type", "application/json");
+        res.setHeader("retry-after-ms", "1"); // keeps the SDK's single retry fast
+        res.statusCode = status;
+        res.end(JSON.stringify({ error }));
+      });
+    };
+    const cases: [number, object, RegExp, string][] = [
+      [401, { message: "Incorrect API key provided", type: "invalid_request_error", code: "invalid_api_key" }, /invalid_api_key/, "rejected the API key"],
+      [429, { message: "You exceeded your current quota", type: "insufficient_quota", code: "insufficient_quota" }, /insufficient_quota/, "no API credit"],
+      [429, { message: "Credit balance exhausted", type: "requests", code: "credit_balance_exhausted" }, /insufficient_quota/, "no API credit"],
+      [429, { message: "Rate limit reached for requests", type: "requests", code: "rate_limit_exceeded" }, /rate_limit_exceeded/, "too many requests"],
+      [404, { message: "The model does not exist", type: "invalid_request_error", code: "model_not_found" }, /model_not_found/, "OPENAI_MODEL"],
+      [403, { message: "Project does not have access", type: "invalid_request_error", code: null }, /permission denied/, "refused access"],
+      [500, { message: "The server had an error", type: "server_error", code: null }, /could not complete/, "Try again"],
+    ];
+    try {
+      for (const [status, error, pattern, words] of cases) {
+        failWith(status, error);
+        await assert.rejects(ai.chat(config, ai.runner(db, u.id), null, "hello"), (e: Error & { status?: number }) => {
+          assert.match(e.message, pattern);
+          assert.ok(e.message.includes(words), `${status} ${JSON.stringify(error)} → ${e.message}`);
+          assert.equal(e.status, 502);
+          return true;
+        });
+        await assert.rejects(ai.coachReview(config, ai.runner(db, u.id), "weekly"), pattern, "Coach uses the same handling");
+      }
+    } finally {
+      server.removeAllListeners("request");
+      server.on("request", original);
+    }
+    assert.ok(calls >= cases.length * 2);
+    assert.deepEqual(await stored(u), { conversations: 0, messages: 0, actions: 0 }, "a failed request leaves no half-saved conversation");
+  });
+
+  it("continues an existing conversation and keeps its history in order", async () => {
+    const u = await createUser(db, "continue@example.test");
+    script = [() => text("First answer.")];
+    const first = await ai.chat(config, ai.runner(db, u.id), null, "First question");
+    requests.length = 0;
+    script = [() => text("Second answer.")];
+    const second = await ai.chat(config, ai.runner(db, u.id), first.conversationId, "Second question");
+    assert.equal(second.conversationId, first.conversationId);
+    // The earlier turns are sent back to the model as context.
+    assert.deepEqual(requests[0].input.map((m: any) => m.content), ["First question", "First answer.", "Second question"]);
+    const history = await u.as((c) => ai.conversation(c, first.conversationId));
+    assert.deepEqual(history.messages.map((m: any) => m.content), ["First question", "First answer.", "Second question", "Second answer."]);
+    // Another user can neither read nor continue it.
+    const other = await createUser(db, "continue-other@example.test");
+    await assert.rejects(ai.chat(config, ai.runner(db, other.id), first.conversationId, "hi"), /not found/);
+    assert.deepEqual((await other.as((c) => ai.conversation(c, first.conversationId))).messages, []);
+  });
+});
+
+describe("provider error classification", () => {
+  it("separates billing from rate limits, and names key, model and permission problems", () => {
+    const c = ai.classifyProviderError;
+    assert.equal(c(401, "invalid_api_key", "invalid_request_error"), "invalid_api_key");
+    assert.equal(c(401, null, null), "invalid_api_key");
+    assert.equal(c(429, "insufficient_quota", "insufficient_quota"), "insufficient_quota");
+    assert.equal(c(429, "credit_balance_exhausted", null), "insufficient_quota");
+    assert.equal(c(429, "billing_hard_limit_reached", null), "insufficient_quota");
+    assert.equal(c(429, "rate_limit_exceeded", "requests"), "rate_limit_exceeded");
+    assert.equal(c(429, null, null), "rate_limit_exceeded");
+    assert.equal(c(404, "model_not_found", null), "model_not_found");
+    assert.equal(c(400, "model_not_found", "invalid_request_error"), "model_not_found");
+    assert.equal(c(403, null, null), "permission_denied");
+    assert.equal(c(500, null, "server_error"), "unavailable");
+    assert.equal(c(undefined, null, null), "unavailable", "network failures and timeouts");
+  });
 });
 
 describe("coach", () => {

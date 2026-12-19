@@ -74,12 +74,19 @@ export async function startSession(ctx: Ctx, input: z.infer<typeof focusStart>):
   return byId(ctx, id);
 }
 
-/** Repeating an action that already happened is a no-op, so retries are safe. */
+/**
+ * Repeating an action that already happened is a no-op, so retries are safe.
+ * Reset stops the countdown and restores the full planned length: the session waits, paused, until it is resumed.
+ */
 export async function actOnSession(ctx: Ctx, id: string, action: "pause" | "resume" | "complete" | "cancel" | "reset") {
-  await ctx.q("select 1 from focus_sessions where id = $1 for update", [id]);
-  const s = await byId(ctx, id);
-  if (s.status === "completed" || s.status === "cancelled") return s;
-  const now = await dbNow(ctx);
+  // One round trip locks the row, reads it and takes the database clock (each trip is slow against a remote database).
+  const [row] = await ctx.q<Session & { db_now: string }>(
+    `select f.*, t.title as task_title, clock_timestamp() as db_now
+     from focus_sessions f left join tasks t on t.id = f.task_id where f.id = $1 for update of f`, [id]);
+  if (!row) throw notFound("Session");
+  const { db_now, ...s } = row;
+  if (s.status === "completed" || s.status === "cancelled") return s as Session;
+  const now = new Date(db_now);
   if (action === "pause" && s.status === "running") {
     await ctx.q("update focus_sessions set status = 'paused', paused_at = $2 where id = $1", [id, now.toISOString()]);
     await event(ctx, id, "pause");
@@ -88,10 +95,10 @@ export async function actOnSession(ctx: Ctx, id: string, action: "pause" | "resu
     await ctx.q("update focus_sessions set status = 'running', paused_at = null, paused_seconds = paused_seconds + $2::int where id = $1", [id, pause]);
     await event(ctx, id, "resume");
   } else if (action === "reset") {
-    await ctx.q("update focus_sessions set status = 'running', started_at = $2, paused_at = null, paused_seconds = 0 where id = $1", [id, now.toISOString()]);
+    await ctx.q("update focus_sessions set status = 'paused', started_at = $2, paused_at = $2, paused_seconds = 0 where id = $1", [id, now.toISOString()]);
     await event(ctx, id, "reset");
   } else if (action === "complete" || action === "cancel") {
-    await finish(ctx, s, action === "complete" ? "completed" : "cancelled", now);
+    await finish(ctx, s as Session, action === "complete" ? "completed" : "cancelled", now);
   }
   return byId(ctx, id);
 }

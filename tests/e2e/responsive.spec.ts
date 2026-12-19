@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { morningZone, signUp } from "./helpers";
 
-const SIZES = [["mobile", 375, 740], ["tablet", 768, 1024], ["laptop", 1366, 768]] as const;
+const SIZES = [["small", 320, 640], ["mobile", 375, 740], ["tablet", 768, 1024], ["laptop", 1366, 768]] as const;
 const PAGES = ["/dashboard", "/tasks", "/planner", "/calendar", "/focus", "/habits", "/analytics", "/assistant", "/coach", "/notifications", "/settings"];
 
 test("no page scrolls sideways on mobile, tablet or laptop", async ({ browser }) => {
@@ -33,7 +33,7 @@ test("no page scrolls sideways on mobile, tablet or laptop", async ({ browser })
       await page.waitForLoadState("networkidle");
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (extra > 1) overflowing.push(`${name} ${path} (+${extra}px)`);
-      if (name !== "tablet" && ["/", "/dashboard", "/planner", "/calendar", "/analytics", "/focus"].includes(path)) {
+      if (name !== "tablet" && name !== "small" && ["/", "/dashboard", "/planner", "/calendar", "/analytics", "/focus"].includes(path)) {
         await page.screenshot({ path: `test-results/screens/${name}${path.replace("/", "-")}.png` });
       }
     }

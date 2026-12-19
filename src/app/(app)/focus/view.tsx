@@ -1,9 +1,10 @@
 "use client";
 
 import { Check, CheckCircle2, Clock, Maximize2, Minimize2, Pause, Play, RotateCcw, ShieldBan, Square, Timer, Trash2 } from "lucide-react";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMe } from "@/components/me";
-import { useAction, useApi } from "@/components/providers";
+import { useAction, useApi, useToast } from "@/components/providers";
 import { Badge, Button, Card, cx, ErrorState, IconButton, Notice, PageHeader, Skeleton, StatCard, Switch, Tabs } from "@/components/ui";
 import { api } from "@/lib/client/api";
 import { dayLabel, durationLabel, timeOf } from "@/lib/client/format";
@@ -13,41 +14,80 @@ import type { Session } from "@/lib/services/focus";
 import type { Task } from "@/lib/services/tasks";
 
 interface State { session: Session | null; serverNow: string; recent: Session[]; today: { seconds: number; completed: number } }
+/** `offset` is the server clock minus this device's clock, in milliseconds. */
+type FocusData = State & { offset: number };
+type TimerAction = "pause" | "resume" | "complete" | "reset" | "cancel";
+
+const FOCUS_KEY = ["focus"];
+const ACTION_KEY = ["focus-action"];
+const isActive = (s: Session) => s.status === "running" || s.status === "paused";
 
 export function FocusView() {
   const { profile, preferences } = useMe();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  // While a button's request is in flight, polling pauses so an older answer cannot overwrite the newer state.
+  const acting = useIsMutating({ mutationKey: ACTION_KEY }) > 0;
   // Polling keeps several tabs (and the extension) in step with the server.
-  const focus = useApi<State>("focus", { refetchInterval: 15_000 });
+  const focus = useQuery({
+    queryKey: FOCUS_KEY,
+    refetchInterval: acting ? false : 15_000,
+    queryFn: async (): Promise<FocusData> => {
+      const sent = Date.now();
+      const data = await api<State>("focus");
+      // Align with the server clock (taken mid-request) so a wrong device clock or a slow network cannot distort the timer.
+      return { ...data, offset: Date.parse(data.serverNow) - (sent + Date.now()) / 2 };
+    },
+  });
   const tasks = useApi<{ tasks: Task[] }>("tasks?limit=200&sort=priority");
   const [kind, setKind] = useState<"focus" | "break">("focus");
   const [minutes, setMinutes] = useState(preferences.focus_minutes);
   const [taskId, setTaskId] = useState("");
   const [immersive, setImmersive] = useState(false);
-  const [now, setNow] = useState(0);
-  const offset = useRef(0);
+  const [clock, setClock] = useState(0);
   const requestId = useRef(crypto.randomUUID());
 
   const session = focus.data?.session ?? null;
 
   useEffect(() => {
-    // Align with the server clock so a wrong device clock cannot distort the timer.
-    if (focus.data) offset.current = Date.parse(focus.data.serverNow) - focus.dataUpdatedAt;
-  }, [focus.data, focus.dataUpdatedAt]);
-
-  useEffect(() => {
-    const tick = () => setNow(Date.now() + offset.current);
+    // The countdown is always derived from server timestamps, so ticks only trigger a redraw and cannot drift.
+    const tick = () => setClock(Date.now());
     tick();
     const timer = setInterval(tick, 500);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, []);
 
-  const start = useAction(() => api("focus", "POST", { taskId: taskId || null, kind, minutes, requestId: requestId.current }),
-    { onDone: () => { requestId.current = crypto.randomUUID(); } });
-  const act = useAction(({ id, action }: { id: string; action: string }) => api(`focus/${id}`, "POST", { action }));
+  /** Shows the server's answer at once; the follow-up refresh only fills in history and totals. */
+  const showSession = (s: Session) =>
+    queryClient.setQueryData<FocusData>(FOCUS_KEY, (old) => old && { ...old, session: isActive(s) ? s : null });
 
-  const remaining = session ? remainingSeconds(session, new Date(now || Date.parse(session.started_at))) : minutes * 60;
+  const start = useAction(() => api<Session>("focus", "POST", { taskId: taskId || null, kind, minutes, requestId: requestId.current }),
+    { onDone: (s) => { requestId.current = crypto.randomUUID(); showSession(s); } });
+
+  const act = useMutation({
+    mutationKey: ACTION_KEY,
+    mutationFn: ({ id, action }: { id: string; action: TimerAction }) => api<Session>(`focus/${id}`, "POST", { action }),
+    onMutate: () => queryClient.cancelQueries({ queryKey: FOCUS_KEY }),
+    onSuccess: (s, { action }) => {
+      showSession(s);
+      if (action === "complete" && s.status === "cancelled") toast("No focus time had passed yet, so nothing was recorded.");
+      else if (action === "complete" && s.status === "completed") toast(`Session complete: ${durationLabel(s.duration_seconds ?? 0)} recorded`);
+      else if (action === "cancel") toast("Session cancelled");
+    },
+    onError: (error) => toast(error.message, true),
+    // Not awaited: the buttons are usable again as soon as the server has answered.
+    onSettled: () => { void queryClient.invalidateQueries(); },
+  });
+  const doing = act.isPending ? act.variables?.action ?? null : null;
+  const run = (action: TimerAction) => { if (session && !act.isPending) act.mutate({ id: session.id, action }); };
+
+  const now = new Date(clock ? clock + (focus.data?.offset ?? 0) : Date.parse(session?.started_at ?? "") || 0);
+  const remaining = session ? remainingSeconds(session, now) : minutes * 60;
   const progress = session ? 1 - remaining / session.planned_seconds : 0;
+  // Reset leaves the session paused at the very moment it (re)starts, so it starts rather than resumes.
+  // A real pause always comes after the start, however soon.
+  const untouched = session?.status === "paused" && session.paused_at === session.started_at;
 
   // When time runs out, ask the server to close the session.
   const finishing = session?.status === "running" && remaining === 0;
@@ -81,7 +121,7 @@ export function FocusView() {
       {immersive && <div aria-hidden className="breathe pointer-events-none absolute size-[28rem] max-w-full rounded-full bg-accent-soft blur-2xl" />}
       <div className="relative">
         <p className="mb-1 text-sm font-semibold text-accent">
-          {session ? (session.kind === "focus" ? "Focus" : "Break") : "Ready when you are"}{session?.status === "paused" && " · paused"}
+          {session ? (session.kind === "focus" ? "Focus" : "Break") : "Ready when you are"}{session?.status === "paused" && (untouched ? " · ready" : " · paused")}
         </p>
         <p className="mb-4 min-h-6 text-lg font-semibold">{session?.task_title ?? (session ? "No task selected" : "")}</p>
         <div className="relative mx-auto size-72 max-w-full rounded-full bg-accent-soft p-2 shadow-card sm:size-80">
@@ -94,13 +134,13 @@ export function FocusView() {
         </div>
 
         {session ? (
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <div className="mt-5 flex flex-wrap justify-center gap-2" aria-busy={act.isPending}>
             {session.status === "running"
-              ? <Button onClick={() => act.mutate({ id: session.id, action: "pause" })}><Pause size={16} /> Pause</Button>
-              : <Button variant="primary" onClick={() => act.mutate({ id: session.id, action: "resume" })}><Play size={16} /> Resume</Button>}
-            <Button variant={session.status === "running" ? "primary" : "secondary"} onClick={() => act.mutate({ id: session.id, action: "complete" })}><Check size={16} /> Complete</Button>
-            <Button onClick={() => act.mutate({ id: session.id, action: "reset" })}><RotateCcw size={16} /> Reset</Button>
-            <Button variant="ghost" onClick={() => act.mutate({ id: session.id, action: "cancel" })}><Square size={16} /> Cancel</Button>
+              ? <Button busy={doing === "pause"} disabled={act.isPending} onClick={() => run("pause")}><Pause size={16} /> Pause</Button>
+              : <Button variant="primary" busy={doing === "resume"} disabled={act.isPending} onClick={() => run("resume")}><Play size={16} /> {untouched ? "Start" : "Resume"}</Button>}
+            <Button variant={session.status === "running" ? "primary" : "secondary"} busy={doing === "complete"} disabled={act.isPending} onClick={() => run("complete")}><Check size={16} /> Complete</Button>
+            <Button busy={doing === "reset"} disabled={act.isPending} onClick={() => run("reset")}><RotateCcw size={16} /> Reset</Button>
+            <Button variant="ghost" busy={doing === "cancel"} disabled={act.isPending} onClick={() => run("cancel")}><Square size={16} /> Cancel</Button>
           </div>
         ) : (
           <form onSubmit={begin} className="mx-auto mt-5 w-full max-w-xs space-y-2">
